@@ -1,0 +1,126 @@
+# The most-starred pull request coverage comment action for each runner, set
+# up as its README says, to compare with Supercov's comment on the same change.
+name: Other coverage actions
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  vitest:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: vitest } }
+    steps:
+      - uses: actions/checkout@v6
+      - run: npm ci
+      - run: npx vitest --coverage.enabled true
+      - if: always()
+        uses: davelosert/vitest-coverage-report-action@v2
+        with: { working-directory: vitest, name: Vitest }
+
+  jest:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ArtiomTr/jest-coverage-report-action@v2
+        with: { working-directory: jest, custom-title: Jest coverage }
+
+  pytest:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: pytest } }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.13' }
+      - run: pip install -r requirements.txt
+      - run: pytest --junitxml=pytest.xml --cov-report=term-missing:skip-covered --cov=shop tests/ | tee pytest-coverage.txt
+      - if: ${{ !cancelled() }}
+        uses: MishaKav/pytest-coverage-comment@v1
+        with:
+          pytest-coverage-path: ./pytest/pytest-coverage.txt
+          junitxml-path: ./pytest/pytest.xml
+          title: pytest coverage
+
+  go-tests:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: go } }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with: { go-version-file: go/go.mod }
+      - run: go test -cover -coverprofile=coverage.txt ./...
+      - uses: actions/upload-artifact@v4
+        with: { name: code-coverage, path: go/coverage.txt }
+
+  go:
+    if: github.event_name == 'pull_request'
+    needs: go-tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: fgrosse/go-coverage-report@v1.5.0
+
+  rust:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: rust } }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - run: cargo llvm-cov --lcov --output-path lcov.info
+      - uses: hrishikesh-kadam/setup-lcov@v1
+      - uses: zgosalvez/github-actions-report-lcov@v4
+        with:
+          coverage-files: lcov.info
+          working-directory: rust
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          update-comment: true
+          title-prefix: Rust
+
+  maven:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '21' }
+      - run: mvn -B -Pjacoco test
+        working-directory: maven
+      - uses: madrapps/jacoco-report@v1.8.0
+        with:
+          paths: ${{ github.workspace }}/maven/target/site/jacoco/jacoco.xml
+          token: ${{ secrets.GITHUB_TOKEN }}
+          title: Maven coverage
+
+  rspec:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: '3.4', bundler-cache: true, working-directory: rspec }
+      - run: COVERAGE=1 bundle exec rspec
+        working-directory: rspec
+      - uses: joshmfrankel/simplecov-check-action@main
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          coverage_path: rspec/coverage/.last_run.json
+          coverage_json_path: rspec/coverage/coverage.json
