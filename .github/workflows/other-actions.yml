@@ -84,9 +84,9 @@ jobs:
       - uses: taiki-e/install-action@cargo-llvm-cov
       - run: cargo llvm-cov --lcov --output-path lcov.info
       - uses: hrishikesh-kadam/setup-lcov@v1
-      - uses: zgosalvez/github-actions-report-lcov@v4
+      - uses: zgosalvez/github-actions-report-lcov@v7
         with:
-          coverage-files: lcov.info
+          coverage-files: rust/lcov.info
           working-directory: rust
           github-token: ${{ secrets.GITHUB_TOKEN }}
           update-comment: true
