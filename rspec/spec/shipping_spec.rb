@@ -9,4 +9,8 @@ RSpec.describe Shipping do
   it "doubles express" do
     expect(Shipping.cost(2, true)).to eq(18)
   end
+
+  it "charges members standard" do
+    expect(Shipping.cost(2, false, member: true)).to eq(9)
+  end
 end

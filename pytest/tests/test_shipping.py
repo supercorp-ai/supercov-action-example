@@ -7,3 +7,7 @@ def test_standard():
 
 def test_express_doubles():
     assert shipping(2, True) == 18
+
+
+def test_members_pay_standard():
+    assert shipping(2, False, member=True) == 9

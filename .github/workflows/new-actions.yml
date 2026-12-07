@@ -1,0 +1,85 @@
+name: New actions
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  vitest-listing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: npm ci
+        working-directory: vitest
+      - uses: supercorp-ai/supercov-vitest-coverage@v1
+        with: { working-directory: vitest, title: Vitest (supercorp-ai/supercov-vitest-coverage) }
+
+  jest-listing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: npm ci
+        working-directory: jest
+      - uses: supercorp-ai/supercov-jest-coverage@v1
+        with: { working-directory: jest, title: Jest (supercorp-ai/supercov-jest-coverage) }
+
+  pytest-listing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.13' }
+      - run: pip install -r pytest/requirements.txt
+      - uses: supercorp-ai/supercov-pytest-coverage@v1
+        with: { working-directory: pytest, title: pytest (supercorp-ai/supercov-pytest-coverage) }
+
+  mutation-listing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: npm ci
+        working-directory: vitest
+      - id: mutants
+        uses: supercorp-ai/supercov-mutation-testing@v1
+        with: { working-directory: vitest, command: npx vitest run, title: Mutants (supercorp-ai/supercov-mutation-testing) }
+      - run: echo "score=${{ steps.mutants.outputs.score }} survived=${{ steps.mutants.outputs.survived }}"
+
+  mutants-pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.13' }
+      - run: pip install -r pytest/requirements.txt
+      - uses: supercorp-ai/supercov/mutants@v4
+        with: { working-directory: pytest, title: Mutants (pytest) }
+
+  part:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - run: npm ci
+        working-directory: jest
+      - uses: supercorp-ai/supercov@v4
+        with: { working-directory: jest, part: '${{ matrix.os }}' }
+
+  merge:
+    needs: part
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: supercorp-ai/supercov/merge@v4
+        with: { working-directory: jest, title: Jest (merged from two machines) }
+
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+      - id: setup
+        uses: supercorp-ai/supercov/setup@v4
+      - run: supercov --version | grep -F "${{ steps.setup.outputs.version }}"
